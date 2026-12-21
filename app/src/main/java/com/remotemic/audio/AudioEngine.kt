@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioDeviceInfo
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
@@ -32,6 +33,7 @@ data class AudioConfig(
 
 class AudioEngine(private val context: Context) {
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    val bluetooth = BluetoothAudioManager(context)
     private var audioRecord: AudioRecord? = null
     private var audioTrack: AudioTrack? = null
     private var aec: AcousticEchoCanceler? = null
@@ -62,7 +64,6 @@ class AudioEngine(private val context: Context) {
         val record = AudioRecord(source, sr, channelIn, format, bufSize)
         audioRecord = record
 
-        // Enable effects if available
         if (config.echoCancel && AcousticEchoCanceler.isAvailable()) {
             aec = AcousticEchoCanceler.create(record.audioSessionId)
             aec?.enabled = true
@@ -76,7 +77,7 @@ class AudioEngine(private val context: Context) {
         val track = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
             )
@@ -86,10 +87,8 @@ class AudioEngine(private val context: Context) {
             .build()
         audioTrack = track
 
-        // Route to Bluetooth SCO if available
-        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
-        try { audioManager.startBluetoothSco() } catch (_: Exception) {}
-        try { audioManager.isBluetoothScoOn = true } catch (_: Exception) {}
+        audioManager.mode = AudioManager.MODE_NORMAL
+        try { track.setPreferredDevice(bluetooth.getPreferredOutputDevice()) } catch (_: Exception) {}
 
         record.startRecording()
         track.play()
@@ -100,21 +99,16 @@ class AudioEngine(private val context: Context) {
             while (isActive && isRunning) {
                 val read = record.read(buffer, 0, buffer.size)
                 if (read > 0) {
-                    // Apply gain
                     val gain = config.gain
                     for (i in 0 until read) {
                         val v = (buffer[i] * gain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                         buffer[i] = v.toShort()
                     }
-                    // Feedback suppression: simple notch placeholder (no-op pass-through)
-                    // Write to local output
                     track.write(buffer, 0, read)
-                    // Level meter
                     var sum = 0f
                     for (i in 0 until read) sum += kotlin.math.abs(buffer[i].toFloat())
                     onLevel?.invoke((sum / read) / Short.MAX_VALUE)
 
-                    // Stream to clients as bytes
                     val bytes = ByteArray(read * 2)
                     var idx = 0
                     for (i in 0 until read) {
@@ -140,8 +134,6 @@ class AudioEngine(private val context: Context) {
         audioTrack = null
         aec?.release(); aec = null
         ns?.release(); ns = null
-        try { audioManager.stopBluetoothSco() } catch (_: Exception) {}
-        audioManager.isBluetoothScoOn = false
         audioManager.mode = AudioManager.MODE_NORMAL
     }
 
