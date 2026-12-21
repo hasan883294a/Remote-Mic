@@ -1,6 +1,8 @@
 package com.remotemic.ui
 
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +41,10 @@ fun MainScreen(vm: MainViewModel) {
     ) {
         Text("Remote Mic", style = MaterialTheme.typography.headlineMedium)
         StatusCard(state.isLive, state.level)
+        BluetoothCard(state.bluetoothConnected, state.bluetoothDevice,
+            onOpenSettings = { ctx.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+            onRefresh = { vm.refreshBluetooth() }
+        )
         Button(onClick = {
             if (state.isLive) vm.stop(ctx) else vm.start(ctx)
         }, modifier = Modifier.fillMaxWidth()) {
@@ -74,6 +80,21 @@ fun MainScreen(vm: MainViewModel) {
                     Text(if (state.isRecording) "Stop recording" else "Start recording")
                 }
                 if (state.recordingFile != null) Text("Saved: ${state.recordingFile}")
+            }
+        }
+    }
+}
+
+@Composable
+fun BluetoothCard(connected: Boolean, deviceName: String?, onOpenSettings: () -> Unit, onRefresh: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text("Bluetooth output", style = MaterialTheme.typography.titleMedium)
+            Text(if (connected) "Connected: ${deviceName ?: "Bluetooth device"}" else "No Bluetooth device connected")
+            Text("Pair a Bluetooth speaker or headset in system settings, then return here.", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                Button(onClick = onOpenSettings) { Text("Open Bluetooth settings") }
+                TextButton(onClick = onRefresh) { Text("Refresh") }
             }
         }
     }
