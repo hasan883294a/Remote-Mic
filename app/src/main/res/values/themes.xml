@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.RemoteMic" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

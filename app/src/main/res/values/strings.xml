@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Remote Mic</string>
+    <string name="status_ready">READY</string>
+    <string name="status_live">LIVE</string>
+    <string name="start_mic">Start microphone</string>
+    <string name="stop_mic">Stop microphone</string>
+    <string name="gain">Gain</string>
+    <string name="bluetooth_out">Bluetooth out</string>
+    <string name="wifi_stream">Wi-Fi stream</string>
+    <string name="hotspot">Hotspot</string>
+    <string name="record">Record</string>
+    <string name="scenario">Capture scenario</string>
+</resources>
