@@ -6,6 +6,7 @@ import android.net.wifi.WifiManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.remotemic.audio.AudioEngine
+import com.remotemic.audio.BluetoothAudioManager
 import com.remotemic.audio.CaptureScenario
 import com.remotemic.hotspot.HotspotManager
 import com.remotemic.record.Recorder
@@ -24,7 +25,9 @@ data class UiState(
     val hotspotPass: String? = null,
     val isRecording: Boolean = false,
     val recordingFile: String? = null,
-    val bluetoothOn: Boolean = true
+    val bluetoothOn: Boolean = true,
+    val bluetoothConnected: Boolean = false,
+    val bluetoothDevice: String? = null
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -33,6 +36,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val hotspot = HotspotManager(app)
     private val recorder = Recorder(app)
+    private val bluetooth = BluetoothAudioManager(app)
+
+    init {
+        bluetooth.onStateChanged = { connected, name ->
+            _state.value = _state.value.copy(bluetoothConnected = connected, bluetoothDevice = name)
+        }
+        bluetooth.refresh()
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        bluetooth.release()
+    }
+
+    fun refreshBluetooth() {
+        bluetooth.refresh()
+    }
 
     fun start(context: Context) {
         MicForegroundService.start(context)
@@ -42,6 +62,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val engine = svc?.audioEngine
             engine?.onLevel = { lvl -> _state.value = _state.value.copy(level = lvl) }
             engine?.configure(com.remotemic.audio.AudioConfig(scenario = _state.value.scenario, gain = _state.value.gain))
+            bluetooth.refresh()
             val ip = getLocalIp(context)
             _state.value = _state.value.copy(isLive = true, streamUrl = "http://$ip:8080/")
         }
